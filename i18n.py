@@ -170,14 +170,21 @@ LANGUAGES = {
 
         # Ctrl+Click
         'ctrl_click_interval_prompt': 'Seconds between clicks [Default: {}]',
-        'ctrl_click_interval_error': 'Error: Enter a number of {} or more. Example: 0.1',
+        'ctrl_click_interval_offset_prompt': 'Random offset of the time between clicks (±seconds) [Default: {}]',
+        'ctrl_click_hold_prompt': 'Seconds to hold the left button down for each click [Default: {}]',
+        'ctrl_click_hold_offset_prompt': 'Random offset of the hold time (±seconds) [Default: {}]',
+        'ctrl_click_burst_prompt': 'Rest after this many clicks in a row (0 = never rest) [Default: {}]',
+        'ctrl_click_rest_prompt': 'Seconds to rest after each group of clicks [Default: {}]',
+        'number_min_error': 'Error: Enter a number that is {} or more.',
+        'whole_number_min_error': 'Error: Enter a whole number that is {} or more.',
         'ctrl_click_unavailable': 'Ctrl+Click is not available because pyautogui or pygetwindow is not installed. Run: pip install -r requirements.txt',
-        'ctrl_click_started': 'Holding [Ctrl] and left-clicking every {}s at the cursor position. Press [{}] to stop.',
+        'ctrl_click_started': 'Holding [Ctrl] and left-clicking at the cursor position. Press [{}] to stop.',
         'ctrl_click_stopped': 'Ctrl+Click stopped. [Ctrl] is released.',
         'ctrl_click_error': 'Ctrl+Click stopped because of an error: {}',
         'config_ctrl_click': '  Ctrl+Click after timer: {}',
         'ctrl_click_status': 'Ctrl+Click after timer: {}',
-        'ctrl_click_interval_display': '  Click interval: {}s',
+        'ctrl_click_summary': '  Time between clicks: {}s (±{}s) | Hold time: {}s (±{}s)',
+        'ctrl_click_rest_display': '  Rest {}s after every {} clicks',
 
         # Mouse Speed
         'mouse_speed_prompt': 'Mouse moving speed (1: Slow, 2: Normal, 3: Fast, 4: Instant) [Default: 2]',
@@ -383,15 +390,22 @@ LANGUAGES = {
         'mode_select_prompt': '請選擇模式 (1-3)',
 
         # Ctrl+連點
-        'ctrl_click_interval_prompt': '每次點擊的間隔秒數 [預設: {}]',
-        'ctrl_click_interval_error': '錯誤：請輸入 {} 以上的數字。範例：0.1',
+        'ctrl_click_interval_prompt': '每次點擊之間的間隔秒數 [預設: {}]',
+        'ctrl_click_interval_offset_prompt': '點擊間隔的隨機偏移（±秒）[預設: {}]',
+        'ctrl_click_hold_prompt': '每次點擊時，左鍵按住的秒數 [預設: {}]',
+        'ctrl_click_hold_offset_prompt': '左鍵按住時間的隨機偏移（±秒）[預設: {}]',
+        'ctrl_click_burst_prompt': '連續點擊幾次後休息（0 = 不休息）[預設: {}]',
+        'ctrl_click_rest_prompt': '每連點一輪後，休息的秒數 [預設: {}]',
+        'number_min_error': '錯誤：請輸入 {} 以上的數字。',
+        'whole_number_min_error': '錯誤：請輸入 {} 以上的整數。',
         'ctrl_click_unavailable': 'Ctrl+連點無法使用，因為未安裝 pyautogui 或 pygetwindow。請執行：pip install -r requirements.txt',
-        'ctrl_click_started': '正在按住 [Ctrl]，並每 {} 秒在滑鼠目前位置點一次左鍵。按 [{}] 停止。',
+        'ctrl_click_started': '正在按住 [Ctrl]，並在滑鼠目前位置連點左鍵。按 [{}] 停止。',
         'ctrl_click_stopped': 'Ctrl+連點已停止，[Ctrl] 已放開。',
         'ctrl_click_error': 'Ctrl+連點因錯誤而停止：{}',
         'config_ctrl_click': '  計時後 Ctrl+連點：{}',
         'ctrl_click_status': '計時後 Ctrl+連點：{}',
-        'ctrl_click_interval_display': '  點擊間隔：{} 秒',
+        'ctrl_click_summary': '  點擊間隔：{} 秒（±{}）| 左鍵按住：{} 秒（±{}）',
+        'ctrl_click_rest_display': '  每連點 {1} 次，休息 {0} 秒',
 
         # Mouse Speed
         'mouse_speed_prompt': '滑鼠移動速度 (1: 慢, 2: 正常, 3: 快, 4: 極快) [預設: 2]',

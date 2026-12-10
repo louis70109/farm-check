@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Ctrl+Click mode** (setup mode 2): after the countdown ends, hold `Ctrl` and left-click at the cursor position until the stop key is pressed
   - `Ctrl` is pressed once and held. Each click is a separate mouse event (not a per-click macro)
-  - Configurable click interval (default 0.1s, minimum 0.01s)
+  - Configurable time between clicks and left-button hold time, each with a random ± offset
+  - Optional rest after every N clicks in a row (N = 0 means never rest)
+  - On stop, the left button is released first and `Ctrl` second, so the last click is still a Ctrl+click
   - `Ctrl` is released on stop, on restart, on error, on Ctrl+C and on tray exit
   - Start and stop keys also work as `Ctrl`+key, because the `keyboard` package ignores a plain hotkey while `Ctrl` is held
   - Tests in `tests/test_ctrl_click.py`

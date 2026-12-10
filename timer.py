@@ -89,8 +89,19 @@ DEFAULT_COUNTDOWN_SECONDS = 130
 DEFAULT_RANDOM_OFFSET_SECONDS = 0
 DEFAULT_AUTO_CLICK_WINDOWS = False
 DEFAULT_WAIT_FOR_TRIGGER = False
-DEFAULT_CTRL_CLICK_INTERVAL = 0.1
 MIN_CTRL_CLICK_INTERVAL = 0.01
+MIN_CTRL_CLICK_HOLD = 0.01
+# Ctrl+Click settings, asked in this order:
+# (config key, prompt key, default, minimum, type)
+CTRL_CLICK_SETTINGS = (
+    ('ctrl_click_interval', 'ctrl_click_interval_prompt', 0.1, MIN_CTRL_CLICK_INTERVAL, float),
+    ('ctrl_click_interval_offset', 'ctrl_click_interval_offset_prompt', 0.0, 0.0, float),
+    ('ctrl_click_hold', 'ctrl_click_hold_prompt', 0.03, MIN_CTRL_CLICK_HOLD, float),
+    ('ctrl_click_hold_offset', 'ctrl_click_hold_offset_prompt', 0.0, 0.0, float),
+    ('ctrl_click_burst', 'ctrl_click_burst_prompt', 0, 0, int),
+    ('ctrl_click_rest', 'ctrl_click_rest_prompt', 1.0, 0.0, float),
+)
+CTRL_CLICK_DEFAULTS = {key: default for key, _, default, _, _ in CTRL_CLICK_SETTINGS}
 DEFAULT_MOUSE_SPEED_LEVEL = 2
 CONFIG_FILE = 'timer_config.json'
 # -----------------------
@@ -105,7 +116,8 @@ cycle_count = 0
 dynamic_base_offset = 0
 tray_icon = None
 console_visible = True
-ctrl_click_stop = None  # threading.Event of the running Ctrl+Click loop
+ctrl_click_stop = None  # threading.Event: set to stop the running Ctrl+Click loop
+ctrl_click_done = None  # threading.Event: set when that loop has released the keys
 
 def get_local_ip():
     """Find the local IP address for LAN access display."""
@@ -287,6 +299,21 @@ def select_windows():
         print(t('will_click_all'))
         return None
 
+def ask_number(prompt, default, minimum, cast=float):
+    """Ask for a number. Enter keeps the default. Return None if the input is not valid."""
+    print(f"\n{prompt}: ", end='', flush=True)
+    raw = input().strip()
+    if not raw:
+        return default
+    try:
+        value = cast(raw)
+    except ValueError:
+        value = None
+    if value is None or value < minimum:
+        print(t('whole_number_min_error' if cast is int else 'number_min_error', minimum))
+        return None
+    return value
+
 def setup_config():
     """Interactive setup for configuration."""
     print(f"\n{t('key_configuration')}")
@@ -366,22 +393,18 @@ def setup_config():
     auto_click = False
     ctrl_click = False
     selected_windows = None
-    ctrl_click_interval = DEFAULT_CTRL_CLICK_INTERVAL
+    ctrl_settings = dict(CTRL_CLICK_DEFAULTS)
 
     if mode_selection == '2':
         if WINDOW_AUTOMATION_AVAILABLE:
             ctrl_click = True
-            print(f"\n{t('ctrl_click_interval_prompt', DEFAULT_CTRL_CLICK_INTERVAL)}: ", end='', flush=True)
-            interval_input = input().strip()
-            if interval_input:
-                try:
-                    ctrl_click_interval = float(interval_input)
-                except ValueError:
-                    print(t('ctrl_click_interval_error', MIN_CTRL_CLICK_INTERVAL))
+            for key, prompt_key, default, minimum, cast in CTRL_CLICK_SETTINGS:
+                if key == 'ctrl_click_rest' and ctrl_settings['ctrl_click_burst'] == 0:
+                    continue  # No rest time is needed when the program never rests
+                value = ask_number(t(prompt_key, default), default, minimum, cast)
+                if value is None:
                     return None
-                if ctrl_click_interval < MIN_CTRL_CLICK_INTERVAL:
-                    print(t('ctrl_click_interval_error', MIN_CTRL_CLICK_INTERVAL))
-                    return None
+                ctrl_settings[key] = value
         else:
             print(f"\n{t('ctrl_click_unavailable')}")
 
@@ -410,7 +433,7 @@ def setup_config():
         'random_offset_seconds': random_offset,
         'auto_click_windows': auto_click,
         'ctrl_click': ctrl_click,
-        'ctrl_click_interval': ctrl_click_interval,
+        **ctrl_settings,
         'selected_window_hwnds': selected_windows,
         'wait_for_trigger': wait_for_trigger,
         'language': i18n.get_current_language()
@@ -596,10 +619,34 @@ def play_sound():
         print("\a")  # Terminal bell
 
 def stop_ctrl_click():
-    """Stop the Ctrl+Click loop, if it runs, and release Ctrl."""
-    if ctrl_click_stop is not None and not ctrl_click_stop.is_set():
-        ctrl_click_stop.set()
-        keyboard.release('ctrl')
+    """
+    Stop the Ctrl+Click loop, if it runs.
+
+    The loop releases the left button first and Ctrl second, so the last click
+    is still a Ctrl+click. Never call this from the loop thread.
+    """
+    if ctrl_click_stop is None or ctrl_click_stop.is_set():
+        return
+    ctrl_click_stop.set()
+    if not ctrl_click_done.wait(timeout=1):
+        keyboard.release('ctrl')  # The loop did not answer. Do not leave Ctrl held.
+
+def ctrl_click_options():
+    """Return the Ctrl+Click settings. A missing key gets its default."""
+    return {key: config.get(key, default) for key, default in CTRL_CLICK_DEFAULTS.items()}
+
+def jitter(base, offset, minimum):
+    """Return base plus a random value from -offset to +offset. Never below minimum."""
+    return max(minimum, base + random.uniform(-offset, offset))
+
+def release_left_button():
+    """Release the left mouse button. The release must go out, so skip the fail-safe check."""
+    failsafe = pyautogui.FAILSAFE
+    pyautogui.FAILSAFE = False
+    try:
+        pyautogui.mouseUp(button='left', _pause=False)
+    finally:
+        pyautogui.FAILSAFE = failsafe
 
 def hold_ctrl_and_click():
     """
@@ -607,26 +654,38 @@ def hold_ctrl_and_click():
 
     Ctrl stays down for the whole run. Each click is its own mouse event at
     the current cursor position. Ctrl is not pressed again for each click.
+    After every `ctrl_click_burst` clicks, the loop rests for `ctrl_click_rest` seconds.
     """
-    global ctrl_click_stop
+    global ctrl_click_stop, ctrl_click_done
     if not WINDOW_AUTOMATION_AVAILABLE:
         print(t('ctrl_click_unavailable'))
         return
 
+    opts = ctrl_click_options()
     stop = threading.Event()
-    ctrl_click_stop = stop
-    interval = float(config.get('ctrl_click_interval', DEFAULT_CTRL_CLICK_INTERVAL))
+    done = threading.Event()
+    ctrl_click_stop, ctrl_click_done = stop, done
 
-    print(f"\n{t('ctrl_click_started', interval, config['stop_key'])}")
+    print(f"\n{t('ctrl_click_started', config['stop_key'])}")
     keyboard.press('ctrl')
+    clicks = 0
     try:
         while not stop.is_set():
-            pyautogui.click(button='left', _pause=False)
-            stop.wait(interval)
+            pyautogui.mouseDown(button='left', _pause=False)
+            try:
+                stop.wait(jitter(opts['ctrl_click_hold'], opts['ctrl_click_hold_offset'], MIN_CTRL_CLICK_HOLD))
+            finally:
+                release_left_button()
+            clicks += 1
+            if opts['ctrl_click_burst'] and clicks % opts['ctrl_click_burst'] == 0:
+                stop.wait(opts['ctrl_click_rest'])
+            else:
+                stop.wait(jitter(opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'], MIN_CTRL_CLICK_INTERVAL))
     except Exception as e:
         print(f"\n{t('ctrl_click_error', e)}")
     finally:
         keyboard.release('ctrl')
+        done.set()
         print(f"\n{t('ctrl_click_stopped')}")
 
 def on_timeout():
@@ -1004,7 +1063,11 @@ def main():
 
     if config.get('ctrl_click', False):
         print(t('ctrl_click_status', t('enabled')))
-        print(t('ctrl_click_interval_display', config.get('ctrl_click_interval', DEFAULT_CTRL_CLICK_INTERVAL)))
+        opts = ctrl_click_options()
+        print(t('ctrl_click_summary', opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'],
+                opts['ctrl_click_hold'], opts['ctrl_click_hold_offset']))
+        if opts['ctrl_click_burst']:
+            print(t('ctrl_click_rest_display', opts['ctrl_click_rest'], opts['ctrl_click_burst']))
     else:
         print(t('ctrl_click_status', t('disabled')))
 
