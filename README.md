@@ -132,7 +132,7 @@
 
 2. **打包成單一執行檔**
    ```bash
-   pyinstaller --onefile --console timer.py
+   pyinstaller --onefile --console --exclude-module tkinter timer.py
    ```
 
    參數說明：
@@ -175,7 +175,7 @@ git push -u origin main
 專案已包含 `.github/workflows/build.yml`，這個檔案定義了自動化流程：
 - **觸發條件**：推送 `v*` 格式的標籤
 - **執行環境**：Windows-latest + Python 3.11
-- **建構指令**：`pyinstaller --onefile --console timer.py`
+- **建構指令**：`pyinstaller --onefile --console --exclude-module tkinter timer.py`
 - **輸出結果**：`timer.exe` 執行檔
 
 #### 3. 觸發自動打包
@@ -230,7 +230,7 @@ git push origin v1.0.1
 3. 確認程式碼在 Windows 上可以正常執行
 4. 在本地測試 PyInstaller 打包：
    ```bash
-   pyinstaller --onefile --console timer.py
+   pyinstaller --onefile --console --exclude-module tkinter timer.py
    ```
 
 **Workflow 沒有觸發？**

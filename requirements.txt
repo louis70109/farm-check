@@ -1,10 +1,5 @@
-fastapi
-uvicorn
-jinja2
-python-multipart
 keyboard
 pygetwindow
 pyautogui
 pystray
 Pillow
-requests
