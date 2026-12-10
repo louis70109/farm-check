@@ -88,9 +88,9 @@ DEFAULT_STOP_KEY = 'page down'
 DEFAULT_COUNTDOWN_SECONDS = 130
 DEFAULT_RANDOM_OFFSET_SECONDS = 0
 DEFAULT_AUTO_CLICK_WINDOWS = False
-DEFAULT_AUTO_SWITCH_WINDOWS = False
 DEFAULT_WAIT_FOR_TRIGGER = False
-DEFAULT_SWITCH_INTERVAL = 1.5
+DEFAULT_CTRL_CLICK_INTERVAL = 0.1
+MIN_CTRL_CLICK_INTERVAL = 0.01
 DEFAULT_MOUSE_SPEED_LEVEL = 2
 CONFIG_FILE = 'timer_config.json'
 # -----------------------
@@ -105,11 +105,7 @@ cycle_count = 0
 dynamic_base_offset = 0
 tray_icon = None
 console_visible = True
-# Store last trigger times for independent key schedules
-last_extra_trigger_times = {} 
-# Web shared state
-web_logs = []
-current_human_state_display = "Idle"
+ctrl_click_stop = None  # threading.Event of the running Ctrl+Click loop
 
 def get_local_ip():
     """Find the local IP address for LAN access display."""
@@ -121,14 +117,6 @@ def get_local_ip():
         return ip
     except:
         return "127.0.0.1"
-
-def log_to_web(message):
-    """Add a line to the web-viewable logs."""
-    global web_logs
-    web_logs.append(f"[{time.strftime('%H:%M:%S')}] {message}")
-    # Keep only last 100 lines
-    if len(web_logs) > 100:
-        web_logs.pop(0)
 
 class HumanStateFactory:
     """Factory for human state simulation (Fatigue removed)."""
@@ -154,14 +142,13 @@ class HumanStateFactory:
 def release_all_keys():
     """Safety function to release managed keys."""
     # List of keys that might get stuck
-    managed_keys = ['alt', 'esc', 'shift', 'ctrl', 'win']
-    
+    managed_keys = ['alt', 'shift', 'ctrl', 'win']
+
     # Add config-specific keys
     if config:
         if config.get('trigger_key'): managed_keys.append(config['trigger_key'])
         if config.get('stop_key'): managed_keys.append(config['stop_key'])
-        if config.get('attack_key'): managed_keys.append(config['attack_key'])
-    
+
     for k in set(managed_keys):
         try:
             if keyboard.is_pressed(k):
@@ -369,36 +356,34 @@ def setup_config():
         random_offset = DEFAULT_RANDOM_OFFSET_SECONDS
 
     # --- Mode Selection (Separated Paths) ---
-    print(f"\n{'='*20} MODE SELECTION {'='*20}")
-    print("1. Traditional Timer Only (Sound Alert only)")
-    print("2. Auto Switch Mode (Alt+Esc macro)")
-    print("3. Auto Click Mode (Mouse Click macro)")
-    print("Select Path (1-3): ", end='', flush=True)
-    
+    print(f"\n{'='*20} {t('mode_selection_title')} {'='*20}")
+    print(t('mode_option_timer'))
+    print(t('mode_option_ctrl_click'))
+    print(t('mode_option_auto_click'))
+    print(f"{t('mode_select_prompt')}: ", end='', flush=True)
+
     mode_selection = input().strip()
     auto_click = False
-    auto_switch = False
+    ctrl_click = False
     selected_windows = None
-    switch_interval = DEFAULT_SWITCH_INTERVAL
-    attack_key = None
+    ctrl_click_interval = DEFAULT_CTRL_CLICK_INTERVAL
 
     if mode_selection == '2':
-        auto_switch = True
-        # Ask about auto-switch details
-        print(f"\n{t('switch_interval_prompt')}: ", end='', flush=True)
-        si_input = input().strip()
-        try:
-            switch_interval = float(si_input) if si_input else DEFAULT_SWITCH_INTERVAL
-            if switch_interval < 0.1: switch_interval = 0.1
-        except ValueError:
-            switch_interval = DEFAULT_SWITCH_INTERVAL
-
-        print(f"\n{t('attack_key_prompt')}: ", end='', flush=True)
-        attack_key_event = keyboard.read_event(suppress=True)
-        while attack_key_event.event_type != 'down':
-            attack_key_event = keyboard.read_event(suppress=True)
-        attack_key = None if attack_key_event.name == 'enter' else attack_key_event.name
-        if attack_key: print(t('selected', attack_key))
+        if WINDOW_AUTOMATION_AVAILABLE:
+            ctrl_click = True
+            print(f"\n{t('ctrl_click_interval_prompt', DEFAULT_CTRL_CLICK_INTERVAL)}: ", end='', flush=True)
+            interval_input = input().strip()
+            if interval_input:
+                try:
+                    ctrl_click_interval = float(interval_input)
+                except ValueError:
+                    print(t('ctrl_click_interval_error', MIN_CTRL_CLICK_INTERVAL))
+                    return None
+                if ctrl_click_interval < MIN_CTRL_CLICK_INTERVAL:
+                    print(t('ctrl_click_interval_error', MIN_CTRL_CLICK_INTERVAL))
+                    return None
+        else:
+            print(f"\n{t('ctrl_click_unavailable')}")
 
     elif mode_selection == '3':
         auto_click = True
@@ -410,11 +395,13 @@ def setup_config():
         else:
             print(f"\n{t('auto_click_unavailable')}")
 
-    # Ask about manual trigger after cycle
-    print(f"\n{t('wait_for_trigger_prompt')}")
-    print(f"{t('wait_for_trigger_enable')}: ", end='', flush=True)
-    wait_for_trigger_input = input().strip().lower()
-    wait_for_trigger = (wait_for_trigger_input == '/enable')
+    # Ask about manual trigger after cycle (Ctrl+Click never restarts by itself)
+    wait_for_trigger = False
+    if not ctrl_click:
+        print(f"\n{t('wait_for_trigger_prompt')}")
+        print(f"{t('wait_for_trigger_enable')}: ", end='', flush=True)
+        wait_for_trigger_input = input().strip().lower()
+        wait_for_trigger = (wait_for_trigger_input == '/enable')
 
     return {
         'trigger_key': trigger_key_name,
@@ -422,138 +409,12 @@ def setup_config():
         'countdown_seconds': countdown_seconds,
         'random_offset_seconds': random_offset,
         'auto_click_windows': auto_click,
-        'auto_switch_windows': auto_switch,
+        'ctrl_click': ctrl_click,
+        'ctrl_click_interval': ctrl_click_interval,
         'selected_window_hwnds': selected_windows,
-        'switch_interval_base': switch_interval,
-        'attack_key': attack_key,
         'wait_for_trigger': wait_for_trigger,
         'language': i18n.get_current_language()
     }
-
-def switch_maple_windows():
-    """Cycle through MapleRoyals windows using Alt+Esc with random jitter and human fatigue simulation."""
-    windows = window_utils.get_maple_windows()
-    if not windows:
-        print(t('no_windows_found'))
-        return
-
-    # Filter by selected HWNDs if applicable
-    selected_hwnds = config.get('selected_window_hwnds')
-    if selected_hwnds:
-        valid_hwnds = [h for h, _, _ in windows if h in selected_hwnds]
-    else:
-        valid_hwnds = [h for h, _, _ in windows]
-
-    num_cycles = len(valid_hwnds)
-    if num_cycles == 0:
-        return
-
-    base_interval = config.get('switch_interval_base', DEFAULT_SWITCH_INTERVAL)
-    attack_key = config.get('attack_key')
-    extra_keys_config = config.get('extra_keys', {})
-
-    # Get a single state for this entire cycle to simulate consistency
-    state_key, state_info = HumanStateFactory.get_random_state()
-    state_msg = t('log_human_state', t('state_' + state_key), state_info['factor'])
-    print(f"\n{state_msg}")
-    
-    global current_human_state_display
-    current_human_state_display = state_msg
-    log_to_web(state_msg)
-    
-    # Shuffle the windows to click this time to avoid predictable patterns
-    windows_to_process = list(range(num_cycles))
-    random.shuffle(windows_to_process)
-    
-    # Simulating a "thinking/hesitation" delay before starting the macro sequence
-    pre_macro_pause = random.uniform(0.5, 2.5) * state_info['factor']
-    pause_msg = t('log_anti_detect_pause', pre_macro_pause)
-    print(pause_msg)
-    log_to_web(pause_msg)
-    time.sleep(pre_macro_pause)
-
-    print(f"{t('starting_switch_sequence', num_cycles)} (Shuffled)")
-    log_to_web(f"Starting shuffled cycle for {num_cycles} windows")
-
-    current_time = time.time()
-
-    for idx, window_idx in enumerate(windows_to_process):
-        win_header = t('log_window_header', window_idx + 1, num_cycles)
-        print(f"\n{win_header} (Step {idx+1}/{num_cycles})")
-        log_to_web(f"{win_header} (Step {idx+1})")
-        
-        try:
-            # All atomic delays are influenced by the current human state
-            p_d1 = HumanStateFactory.apply_fatigue(random.uniform(0.04, 0.08), state_info)
-            p_d2 = HumanStateFactory.apply_fatigue(random.uniform(0.05, 0.12), state_info)
-            r_d1 = HumanStateFactory.apply_fatigue(random.uniform(0.03, 0.07), state_info)
-            
-            # Alt DOWN
-            keyboard.press('alt')
-            time.sleep(p_d1)
-            # Esc DOWN
-            keyboard.press('esc')
-            time.sleep(p_d2)
-            # Esc UP
-            keyboard.release('esc')
-            time.sleep(r_d1)
-            # Alt UP
-            keyboard.release('alt')
-        finally:
-            # Safety cleanup
-            release_all_keys()
-        
-        print(t('log_alt_esc', p_d2 * 1000, r_d1 * 1000))
-        
-        # Delay after switch to "focus" before attack, influenced by fatigue
-        focus_delay = HumanStateFactory.apply_fatigue(random.uniform(0.18, 0.40), state_info)
-        print(t('log_focus_delay', focus_delay * 1000))
-        time.sleep(focus_delay)
-        
-        # --- Handle Key Scheduling Logic ---
-        keys_to_press = []
-        
-        # 1. Check original attack key
-        if attack_key:
-            keys_to_press.append(attack_key)
-            
-        # 2. Check extra scheduled keys (each with its own timeline)
-        for key_name, interval_secs in extra_keys_config.items():
-            last_time = last_extra_trigger_times.get(key_name, 0)
-            if last_time == 0 or (current_time - last_time) >= interval_secs:
-                keys_to_press.append(key_name)
-                last_extra_trigger_times[key_name] = current_time
-
-        # Shuffle for human-like randomness when pressing multiple keys
-        random.shuffle(keys_to_press)
-        
-        for k in keys_to_press:
-            try:
-                key_press_dur = HumanStateFactory.apply_fatigue(random.uniform(0.06, 0.14), state_info)
-                if k == attack_key:
-                    print(t('log_attack', k, key_press_dur * 1000))
-                else:
-                    print(t('pressing_extra_key', k))
-                
-                keyboard.press(k)
-                time.sleep(key_press_dur)
-                keyboard.release(k)
-            finally:
-                release_all_keys()
-            
-            # Tiny gap between keys
-            if len(keys_to_press) > 1:
-                time.sleep(random.uniform(0.15, 0.35))
-        
-        # Human jitter between window cycles
-        if idx < num_cycles - 1:
-            # The base interval is already randomized, but we also apply fatigue factor
-            state_jitter = state_info['factor'] * random.uniform(0.7, 1.3)
-            jitter_delay = base_interval * state_jitter
-            print(t('log_next_delay', jitter_delay))
-            time.sleep(jitter_delay)
-            
-    print(f"\n{t('switch_sequence_completed')}")
 
 def click_maple_windows():
     """
@@ -734,13 +595,50 @@ def play_sound():
         # Fallback for non-Windows systems (just print, tests will mock this)
         print("\a")  # Terminal bell
 
+def stop_ctrl_click():
+    """Stop the Ctrl+Click loop, if it runs, and release Ctrl."""
+    if ctrl_click_stop is not None and not ctrl_click_stop.is_set():
+        ctrl_click_stop.set()
+        keyboard.release('ctrl')
+
+def hold_ctrl_and_click():
+    """
+    Hold Ctrl and click the left mouse button until stop_ctrl_click() runs.
+
+    Ctrl stays down for the whole run. Each click is its own mouse event at
+    the current cursor position. Ctrl is not pressed again for each click.
+    """
+    global ctrl_click_stop
+    if not WINDOW_AUTOMATION_AVAILABLE:
+        print(t('ctrl_click_unavailable'))
+        return
+
+    stop = threading.Event()
+    ctrl_click_stop = stop
+    interval = float(config.get('ctrl_click_interval', DEFAULT_CTRL_CLICK_INTERVAL))
+
+    print(f"\n{t('ctrl_click_started', interval, config['stop_key'])}")
+    keyboard.press('ctrl')
+    try:
+        while not stop.is_set():
+            pyautogui.click(button='left', _pause=False)
+            stop.wait(interval)
+    except Exception as e:
+        print(f"\n{t('ctrl_click_error', e)}")
+    finally:
+        keyboard.release('ctrl')
+        print(f"\n{t('ctrl_click_stopped')}")
+
 def on_timeout():
-    global config
+    global config, stop_progress, timer_start_time
     play_sound()
 
-    # Execute Alt+Esc sequence if enabled
-    if config.get('auto_switch_windows', False):
-        switch_maple_windows()
+    # Ctrl+Click runs until the user stops it. It never restarts the timer.
+    if config.get('ctrl_click', False):
+        stop_progress = True
+        timer_start_time = None
+        hold_ctrl_and_click()
+        return
 
     # Execute auto-click if enabled
     if config.get('auto_click_windows', False):
@@ -823,6 +721,7 @@ def start_timer():
     global current_timer, actual_countdown, timer_start_time, progress_thread, stop_progress, cycle_count, dynamic_base_offset
     if current_timer is not None:
         current_timer.cancel()
+    stop_ctrl_click()
 
     # Increment cycle count
     cycle_count += 1
@@ -871,6 +770,7 @@ def stop_timer():
     if current_timer is not None:
         current_timer.cancel()
         current_timer = None
+    stop_ctrl_click()
 
     # Safety: release all managed keys
     release_all_keys()
@@ -885,12 +785,20 @@ def register_hotkeys():
     """Register all hotkeys."""
     keyboard.add_hotkey(config['trigger_key'], start_timer)
     keyboard.add_hotkey(config['stop_key'], stop_timer)
+    if config.get('ctrl_click', False):
+        # The keyboard package matches the exact set of pressed keys, and it sees
+        # the Ctrl that this program holds. So the keys arrive as Ctrl+key.
+        keyboard.add_hotkey('ctrl+' + config['trigger_key'], start_timer)
+        keyboard.add_hotkey('ctrl+' + config['stop_key'], stop_timer)
 
 def unregister_hotkeys():
     """Unregister all hotkeys."""
     try:
         keyboard.remove_hotkey(config['trigger_key'])
         keyboard.remove_hotkey(config['stop_key'])
+        if config.get('ctrl_click', False):
+            keyboard.remove_hotkey('ctrl+' + config['trigger_key'])
+            keyboard.remove_hotkey('ctrl+' + config['stop_key'])
     except:
         pass
 
@@ -969,6 +877,7 @@ def main():
             global tray_icon
             if tray_icon:
                 tray_icon.stop()
+            stop_ctrl_click()  # Do not leave Ctrl held after exit
             os._exit(0)
 
         tray_icon = create_tray_icon(
@@ -1001,8 +910,8 @@ def main():
         auto_click_status = t('enabled') if existing_config.get('auto_click_windows', False) else t('disabled')
         print(t('config_auto_click', auto_click_status))
 
-        auto_switch_status = t('enabled') if existing_config.get('auto_switch_windows', False) else t('disabled')
-        print(t('config_auto_switch', auto_switch_status))
+        ctrl_click_status = t('enabled') if existing_config.get('ctrl_click', False) else t('disabled')
+        print(t('config_ctrl_click', ctrl_click_status))
 
         wait_for_trigger_status = t('enabled') if existing_config.get('wait_for_trigger', False) else t('disabled')
         print(t('config_wait_for_trigger', wait_for_trigger_status))
@@ -1078,14 +987,6 @@ def main():
     if 'wait_for_trigger' not in config:
         config['wait_for_trigger'] = DEFAULT_WAIT_FOR_TRIGGER
 
-    # Ensure switch_interval_base exists in config
-    if 'switch_interval_base' not in config:
-        config['switch_interval_base'] = DEFAULT_SWITCH_INTERVAL
-    
-    # Ensure attack_key exists in config
-    if 'attack_key' not in config:
-        config['attack_key'] = None
-
     print(f"\n{t('program_started')}")
     print(t('press_to_start', config['trigger_key']))
     print(t('press_to_stop', config['stop_key']))
@@ -1101,11 +1002,12 @@ def main():
     else:
         print(t('auto_click_status', t('disabled')))
 
-    if config.get('auto_switch_windows', False):
-        print(t('auto_switch_status', t('enabled')))
+    if config.get('ctrl_click', False):
+        print(t('ctrl_click_status', t('enabled')))
+        print(t('ctrl_click_interval_display', config.get('ctrl_click_interval', DEFAULT_CTRL_CLICK_INTERVAL)))
     else:
-        print(t('auto_switch_status', t('disabled')))
-        
+        print(t('ctrl_click_status', t('disabled')))
+
     print(f"{t('type_setup')}\n")
 
     register_hotkeys()
@@ -1118,6 +1020,7 @@ def main():
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
+        stop_timer()  # Also releases Ctrl if Ctrl+Click runs
         print(f"\n{t('program_terminated')}")
 
 if __name__ == "__main__":

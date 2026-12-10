@@ -161,39 +161,33 @@ LANGUAGES = {
         'load_config_error': 'Failed to load config: {}',
         'invalid_warning': 'Warning: Invalid index {}, skipping',
 
-        # Auto Switch (Alt+Esc)
-        'auto_switch_prompt': 'Auto window-switch (Alt+Esc) when timer ends?',
-        'auto_switch_enable': "  Type '/enable' to restore, or press Enter to skip",
-        'starting_switch_sequence': 'Starting Alt+Esc sequence for {} window(s)...',
-        'switch_sequence_completed': 'Alt+Esc sequence completed.',
-        'config_auto_switch': '  Auto window-switch: {}',
-        'auto_switch_status': 'Auto window-switch: {}',
+        # Mode selection
+        'mode_selection_title': 'MODE SELECTION',
+        'mode_option_timer': '1. Timer only (sound alert)',
+        'mode_option_ctrl_click': '2. Ctrl+Click (after the timer ends, hold Ctrl and left-click until you stop)',
+        'mode_option_auto_click': '3. Auto-click MapleRoyals windows',
+        'mode_select_prompt': 'Select mode (1-3)',
+
+        # Ctrl+Click
+        'ctrl_click_interval_prompt': 'Seconds between clicks [Default: {}]',
+        'ctrl_click_interval_error': 'Error: Enter a number of {} or more. Example: 0.1',
+        'ctrl_click_unavailable': 'Ctrl+Click is not available because pyautogui or pygetwindow is not installed. Run: pip install -r requirements.txt',
+        'ctrl_click_started': 'Holding [Ctrl] and left-clicking every {}s at the cursor position. Press [{}] to stop.',
+        'ctrl_click_stopped': 'Ctrl+Click stopped. [Ctrl] is released.',
+        'ctrl_click_error': 'Ctrl+Click stopped because of an error: {}',
+        'config_ctrl_click': '  Ctrl+Click after timer: {}',
+        'ctrl_click_status': 'Ctrl+Click after timer: {}',
+        'ctrl_click_interval_display': '  Click interval: {}s',
 
         # Mouse Speed
         'mouse_speed_prompt': 'Mouse moving speed (1: Slow, 2: Normal, 3: Fast, 4: Instant) [Default: 2]',
         'mouse_speed_updated': 'Mouse speed set to: {}',
 
-        # Switch Interval
-        'switch_interval_prompt': 'Base interval between Alt+Esc switches (seconds) [Default: 1.5]',
-        'switch_interval_updated': 'Switch interval base set to: {}s',
-
-        # Attack Key
-        'attack_key_prompt': 'Attack key to press after switching (press Enter to skip)',
-        'attack_key_updated': 'Attack key set to: [{}]',
-        'pressing_attack_key': '  -> Pressing attack key: [{}]',
-
         # Manual Trigger Configuration
-        'wait_for_trigger_prompt': 'Wait for manual trigger after completing all window switches?',
+        'wait_for_trigger_prompt': 'Wait for manual trigger after completing all window clicks?',
         'wait_for_trigger_enable': "  Type '/enable' to wait, or press Enter for auto-restart",
         'config_wait_for_trigger': '  Manual trigger after cycle: {}',
         'waiting_for_next_trigger': 'Cycle completed. Waiting for manual key press to restart timer.',
-
-        # Beautiful Logs
-        'log_window_header': '[Window {}/{}] --------------------------',
-        'log_alt_esc': '  -> Alt + Esc: Press ({:.0f}ms) | Release ({:.0f}ms)',
-        'log_focus_delay': '  -> Reaction delay: {:.0f}ms',
-        'log_attack': '  -> Attack action: [{}] ({:.0f}ms)',
-        'log_next_delay': '  -> Next switch delay: {:.2f}s',
 
         # Fatigue Simulator
         'log_human_state': '✨ Human State: {} (Fatigue factor: x{:.2f})',
@@ -204,7 +198,6 @@ LANGUAGES = {
         'state_energized': 'Energized',
 
         # Anti-Detection
-        'log_anti_detect_pause': '🛡️ Simulating human thought... ({:.1f}s)',
         'log_long_break': '🛌 Forced human break for physical recovery ({:.1f} mins)',
         'log_dynamic_shift': '🔄 Pattern shifting: {:+.2f}s',
 
@@ -221,13 +214,6 @@ LANGUAGES = {
         # Easter Eggs
         'easter_egg_coffee': '☕ Maru is grinding virtual beans for you... (Focused state chance increased!)',
         'ota_success_banner': '🎊 OTA Update successful! Applied codename: {}',
-
-        # Extra Keys
-        'extra_keys_prompt': 'Add high-level custom keys (e.g. key:cooldown)?',
-        'extra_keys_instruction': '  Format: key1:seconds1,key2:seconds2 (e.g. x:30,v:15)',
-        'extra_keys_skip': '  Press Enter to skip',
-        'config_extra_keys': '  Extra Keys: {}',
-        'pressing_extra_key': '  -> Pressing extra scheduled key: [{}]',
     },
     'zh_TW': {
         # Language selection
@@ -389,39 +375,33 @@ LANGUAGES = {
         'load_config_error': '載入設定失敗：{}',
         'invalid_warning': '警告：無效的索引 {}，跳過',
 
-        # Auto Switch (Alt+Esc)
-        'auto_switch_prompt': '計時結束時自動切換視窗 (Alt+Esc)？',
-        'auto_switch_enable': "  輸入 '/enable' 恢復，或按 Enter 跳過",
-        'starting_switch_sequence': '開始執行 {} 個視窗的 Alt+Esc 切換序列...',
-        'switch_sequence_completed': 'Alt+Esc 切換序列執行完畢。',
-        'config_auto_switch': '  自動視窗切換 (Alt+Esc)：{}',
-        'auto_switch_status': '自動視窗切換：{}',
+        # 模式選擇
+        'mode_selection_title': '模式選擇',
+        'mode_option_timer': '1. 僅計時（時間到播放提示音）',
+        'mode_option_ctrl_click': '2. Ctrl+連點（時間到後按住 Ctrl 並連點左鍵，直到你按下停止鍵）',
+        'mode_option_auto_click': '3. 自動點擊 MapleRoyals 視窗',
+        'mode_select_prompt': '請選擇模式 (1-3)',
+
+        # Ctrl+連點
+        'ctrl_click_interval_prompt': '每次點擊的間隔秒數 [預設: {}]',
+        'ctrl_click_interval_error': '錯誤：請輸入 {} 以上的數字。範例：0.1',
+        'ctrl_click_unavailable': 'Ctrl+連點無法使用，因為未安裝 pyautogui 或 pygetwindow。請執行：pip install -r requirements.txt',
+        'ctrl_click_started': '正在按住 [Ctrl]，並每 {} 秒在滑鼠目前位置點一次左鍵。按 [{}] 停止。',
+        'ctrl_click_stopped': 'Ctrl+連點已停止，[Ctrl] 已放開。',
+        'ctrl_click_error': 'Ctrl+連點因錯誤而停止：{}',
+        'config_ctrl_click': '  計時後 Ctrl+連點：{}',
+        'ctrl_click_status': '計時後 Ctrl+連點：{}',
+        'ctrl_click_interval_display': '  點擊間隔：{} 秒',
 
         # Mouse Speed
         'mouse_speed_prompt': '滑鼠移動速度 (1: 慢, 2: 正常, 3: 快, 4: 極快) [預設: 2]',
         'mouse_speed_updated': '滑鼠移動速度已設為: {}',
 
-        # Switch Interval
-        'switch_interval_prompt': 'Alt+Esc 切換基礎間隔秒數 [預設: 1.5]',
-        'switch_interval_updated': '切換間隔基礎值已設為: {}秒',
-
-        # Attack Key
-        'attack_key_prompt': '切換視窗後的攻擊按鍵（直接按 Enter 跳過）',
-        'attack_key_updated': '攻擊按鍵已設為：[{}]',
-        'pressing_attack_key': '  -> 正在按下攻擊按鍵：[{}]',
-
         # Manual Trigger Configuration
-        'wait_for_trigger_prompt': '在完成所有視窗切換後等待手動再次觸發？',
+        'wait_for_trigger_prompt': '在完成所有視窗點擊後等待手動再次觸發？',
         'wait_for_trigger_enable': "  輸入 '/enable' 啟用手動等待，或按 Enter 自動重啟",
         'config_wait_for_trigger': '  完成後手動觸發: {}',
         'waiting_for_next_trigger': '輪詢結束。請手動按下按鍵重新啟動計時器。',
-
-        # Beautiful Logs
-        'log_window_header': '[視窗 {}/{}] --------------------------',
-        'log_alt_esc': '  -> Alt + Esc: 按下 ({:.0f}ms) | 放開 ({:.0f}ms)',
-        'log_focus_delay': '  -> 擬人反應等待: {:.0f}ms',
-        'log_attack': '  -> 執行攻擊行動: [{}] ({:.0f}ms)',
-        'log_next_delay': '  -> 下次同步延遲: {:.2f}秒',
 
         # Fatigue Simulator
         'log_human_state': '✨ 當前狀態: {} (疲勞係數: x{:.2f})',
@@ -432,7 +412,6 @@ LANGUAGES = {
         'state_energized': '精神煥發 (神速)',
 
         # Anti-Detection
-        'log_anti_detect_pause': '🛡️ 模擬人類思考中... ({:.1f}秒)',
         'log_long_break': '🛌 人類體力不支，正在進行中途休息 ({:.1f}分鐘)',
         'log_dynamic_shift': '🔄 偵測到節奏模式，實施動態相位偏移: {:+.2f}秒',
 
@@ -449,13 +428,6 @@ LANGUAGES = {
         # Easter Eggs
         'easter_egg_coffee': '☕ Maru 正在為您研磨擬人化咖啡豆...（進入專注狀態機率提高！）',
         'ota_success_banner': '🎊 OTA 線上更新成功！本次更新代號：{}',
-
-        # Extra Keys
-        'extra_keys_prompt': '是否增加額外的自定義排程按鍵？',
-        'extra_keys_instruction': '  格式：按鍵1:秒數1,按鍵2:秒數2（範例：x:30,v:15）',
-        'extra_keys_skip': '  按 Enter 跳過',
-        'config_extra_keys': '  額外按鍵排程: {}',
-        'pressing_extra_key': '  -> 正在按下排程按鍵：[{}]',
     }
 }
 

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Ctrl+Click mode** (setup mode 2): after the countdown ends, hold `Ctrl` and left-click at the cursor position until the stop key is pressed
+  - `Ctrl` is pressed once and held. Each click is a separate mouse event (not a per-click macro)
+  - Configurable click interval (default 0.1s, minimum 0.01s)
+  - `Ctrl` is released on stop, on restart, on error, on Ctrl+C and on tray exit
+  - Start and stop keys also work as `Ctrl`+key, because the `keyboard` package ignores a plain hotkey while `Ctrl` is held
+  - Tests in `tests/test_ctrl_click.py`
 - **Desktop app (GPUI)** in `desktop/`: a native Rust GUI port of the countdown timer
   - Countdown, random ±offset, dynamic base shift, progress bar and time-up beep
   - Adjustable countdown and offset, in-window START/RESET and STOP hotkeys
@@ -21,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI/CD Pipeline**
   - GitHub Actions workflow for automated building on tag push
   - Automatic GitHub Release creation with executable
+
+### Removed
+- **Auto Switch (Alt+Esc) mode**, with its attack key, extra scheduled keys and switch interval settings. Old `auto_switch_windows`, `attack_key`, `extra_keys` and `switch_interval_base` values in `timer_config.json` are now ignored
 
 ### Changed
 - Updated auto-click sequence to use `pyautogui.moveTo()` with duration parameter
