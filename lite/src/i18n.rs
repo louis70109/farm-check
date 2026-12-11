@@ -33,6 +33,8 @@ pub enum Field {
     IntervalOffset,
     Hold,
     HoldOffset,
+    Lead,
+    LeadOffset,
     Burst,
     Rest,
     RestOffset,
@@ -43,7 +45,7 @@ pub enum Msg<'a> {
     Title,
     SavedSettings,
     /// start key, stop key, then the numbers as text
-    Summary { start: &'a str, stop: &'a str, countdown: &'a str, interval: &'a str, hold: &'a str, rest: &'a str },
+    Summary { start: &'a str, stop: &'a str, countdown: &'a str, interval: &'a str, hold: &'a str, lead: &'a str, rest: &'a str },
     UseOrSetup,
     SetupTitle,
     PressStartKey,
@@ -71,11 +73,11 @@ pub fn text(lang: Lang, msg: Msg) -> String {
         Msg::ChooseLanguage => "Select language / 選擇語言\n  [1] English\n  [2] 繁體中文\nChoice (1-2): ".into(),
         Msg::Title => if zh { "=== ringer lite：倒數後按住 Ctrl 連點左鍵 ===" } else { "=== ringer lite: count down, then hold Ctrl and left-click ===" }.into(),
         Msg::SavedSettings => if zh { "已儲存的設定：" } else { "Saved settings:" }.into(),
-        Msg::Summary { start, stop, countdown, interval, hold, rest } => {
+        Msg::Summary { start, stop, countdown, interval, hold, lead, rest } => {
             if zh {
-                format!("  開始/重置鍵：[{start}]\n  停止鍵：[{stop}]\n  倒數：{countdown}\n  點擊間隔：{interval}\n  左鍵按住：{hold}\n  休息：{rest}")
+                format!("  開始/重置鍵：[{start}]\n  停止鍵：[{stop}]\n  倒數：{countdown}\n  點擊間隔：{interval}\n  左鍵按住：{hold}\n  Ctrl 按下後等待：{lead}\n  休息：{rest}")
             } else {
-                format!("  Start/reset key: [{start}]\n  Stop key: [{stop}]\n  Countdown: {countdown}\n  Time between clicks: {interval}\n  Left button held: {hold}\n  Rest: {rest}")
+                format!("  Start/reset key: [{start}]\n  Stop key: [{stop}]\n  Countdown: {countdown}\n  Time between clicks: {interval}\n  Left button held: {hold}\n  Wait after Ctrl goes down: {lead}\n  Rest: {rest}")
             }
         }
         Msg::UseOrSetup => if zh { "按 Enter 直接開始，或輸入 /setup 重新設定：" } else { "Press Enter to start, or type /setup to change the settings: " }.into(),
@@ -99,6 +101,10 @@ pub fn text(lang: Lang, msg: Msg) -> String {
                 (Field::Hold, false) => "Seconds to hold the left button down for each click",
                 (Field::HoldOffset, true) => "左鍵按住時間的隨機偏移（±秒）",
                 (Field::HoldOffset, false) => "Random offset of the hold time (±seconds)",
+                (Field::Lead, true) => "按下 Ctrl 後，等幾秒才開始第一次點擊（電腦反應慢可調大）",
+                (Field::Lead, false) => "Seconds to wait after Ctrl goes down, before the first click (raise it on a slow computer)",
+                (Field::LeadOffset, true) => "Ctrl 等待時間的隨機偏移（±秒）",
+                (Field::LeadOffset, false) => "Random offset of that wait (±seconds)",
                 (Field::Burst, true) => "連續點擊幾次後休息（0 = 不休息）",
                 (Field::Burst, false) => "Rest after this many clicks in a row (0 = never rest)",
                 (Field::Rest, true) => "每連點一輪後，休息的秒數",

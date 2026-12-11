@@ -6,7 +6,7 @@
 pub const MIN_COUNTDOWN: f64 = 0.1;
 pub const MIN_INTERVAL: f64 = 0.01;
 pub const MIN_HOLD: f64 = 0.01;
-/// Seconds between pressing Ctrl and the first click. The game then sees Ctrl first.
+/// The default wait between pressing Ctrl and the first click. The game then sees Ctrl first.
 pub const CTRL_LEAD: f64 = 0.05;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -19,6 +19,9 @@ pub struct Timing {
     /// Seconds the left button stays down in each click.
     pub hold: f64,
     pub hold_offset: f64,
+    /// Seconds to wait after Ctrl goes down, before the first click. A slow computer needs more.
+    pub lead: f64,
+    pub lead_offset: f64,
     /// Clicks in a row before a rest. 0 means never rest.
     pub burst: u64,
     /// Seconds to rest after a group of clicks.
@@ -35,6 +38,8 @@ impl Default for Timing {
             interval_offset: 0.0,
             hold: 0.03,
             hold_offset: 0.0,
+            lead: CTRL_LEAD,
+            lead_offset: 0.0,
             burst: 0,
             rest: 1.0,
             rest_offset: 0.0,
@@ -141,7 +146,8 @@ impl Engine {
             Phase::Countdown { end, .. } if now >= end => {
                 io.beep();
                 io.ctrl_down();
-                self.phase = Phase::Wait { next_at: now + CTRL_LEAD, clicks: 0 };
+                let lead = jitter(t.lead, t.lead_offset, 0.0, rng);
+                self.phase = Phase::Wait { next_at: now + lead, clicks: 0 };
                 Some(Event::TimeUp)
             }
             Phase::Wait { next_at, clicks } if now >= next_at => {
@@ -279,6 +285,64 @@ mod tests {
         // The first click comes after the Ctrl lead.
         let ctrl_at = io.times("ctrl_down")[0];
         assert!(io.times("left_down")[0] >= ctrl_at + CTRL_LEAD);
+    }
+
+    #[test]
+    fn the_first_click_waits_for_the_set_lead() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.lead = 0.4));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 2.0);
+
+        let ctrl_at = io.times("ctrl_down")[0];
+        let first = io.times("left_down")[0];
+        assert!((0.4..=0.403).contains(&(first - ctrl_at)), "waited {}", first - ctrl_at);
+    }
+
+    #[test]
+    fn a_lead_of_zero_clicks_at_once() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.lead = 0.0));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 1.1);
+
+        let ctrl_at = io.times("ctrl_down")[0];
+        assert!(io.times("left_down")[0] - ctrl_at <= 0.003);
+    }
+
+    #[test]
+    fn the_lead_offset_stays_inside_its_range() {
+        let mut rng = XorShift::new(3);
+        let mut waits = Vec::new();
+        for _ in 0..60 {
+            let mut io = Fake::default();
+            let mut e = Engine::new(timing(|t| {
+                t.countdown = 0.1;
+                t.lead = 0.3;
+                t.lead_offset = 0.2;
+            }));
+            e.start(0.0, &mut io, &mut rng);
+            run(&mut e, &mut io, &mut rng, 1.0);
+            waits.push(io.times("left_down")[0] - io.times("ctrl_down")[0]);
+        }
+        // The tick is 1 ms, so a wait can be a little longer than the random lead.
+        assert!(waits.iter().all(|w| (0.1..=0.5 + 0.003).contains(w)), "waits {waits:?}");
+        assert!(waits.iter().cloned().fold(f64::MAX, f64::min) < 0.2);
+        assert!(waits.iter().cloned().fold(f64::MIN, f64::max) > 0.4);
+    }
+
+    #[test]
+    fn stop_while_waiting_for_the_first_click_releases_ctrl_only() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.lead = 5.0));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 1.5); // Ctrl is down. The first click is far away.
+        assert!(matches!(e.phase(), Phase::Wait { clicks: 0, .. }));
+        let before = io.log.len();
+
+        e.stop(&mut io);
+        assert_eq!(io.names()[before..], ["ctrl_up"]);
+        assert!(io.times("left_down").is_empty());
     }
 
     #[test]

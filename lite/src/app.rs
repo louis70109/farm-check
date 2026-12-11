@@ -87,6 +87,8 @@ fn setup(lang: Lang, lines: &Lines) -> Option<Config> {
         interval_offset: a(Field::IntervalOffset, d.interval_offset, 0.0)?,
         hold: a(Field::Hold, d.hold, engine::MIN_HOLD)?,
         hold_offset: a(Field::HoldOffset, d.hold_offset, 0.0)?,
+        lead: a(Field::Lead, d.lead, 0.0)?,
+        lead_offset: a(Field::LeadOffset, d.lead_offset, 0.0)?,
         burst: ask_count(lang, lines, Field::Burst, d.burst, 0)?,
         rest: d.rest,
         rest_offset: d.rest_offset,
@@ -124,6 +126,7 @@ fn print_summary(cfg: &Config) {
             countdown: &secs(t.countdown, t.countdown_offset),
             interval: &secs(t.interval, t.interval_offset),
             hold: &secs(t.hold, t.hold_offset),
+            lead: &secs(t.lead, t.lead_offset),
             rest: &rest,
         },
     );

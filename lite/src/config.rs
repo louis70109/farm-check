@@ -16,9 +16,9 @@ impl Config {
     pub fn to_text(&self) -> String {
         let t = &self.timing;
         format!(
-            "language={}\ntrigger_vk={}\nstop_vk={}\ncountdown={}\ncountdown_offset={}\ninterval={}\ninterval_offset={}\nhold={}\nhold_offset={}\nburst={}\nrest={}\nrest_offset={}\n",
+            "language={}\ntrigger_vk={}\nstop_vk={}\ncountdown={}\ncountdown_offset={}\ninterval={}\ninterval_offset={}\nhold={}\nhold_offset={}\nlead={}\nlead_offset={}\nburst={}\nrest={}\nrest_offset={}\n",
             self.lang.code(), self.trigger_vk, self.stop_vk, t.countdown, t.countdown_offset,
-            t.interval, t.interval_offset, t.hold, t.hold_offset, t.burst, t.rest, t.rest_offset
+            t.interval, t.interval_offset, t.hold, t.hold_offset, t.lead, t.lead_offset, t.burst, t.rest, t.rest_offset
         )
     }
 
@@ -43,6 +43,8 @@ impl Config {
                 ("interval_offset", Some(n), _) => t.interval_offset = n,
                 ("hold", Some(n), _) => t.hold = n,
                 ("hold_offset", Some(n), _) => t.hold_offset = n,
+                ("lead", Some(n), _) => t.lead = n,
+                ("lead_offset", Some(n), _) => t.lead_offset = n,
                 ("rest", Some(n), _) => t.rest = n,
                 ("rest_offset", Some(n), _) => t.rest_offset = n,
                 _ => {}
@@ -86,6 +88,8 @@ mod tests {
                 interval_offset: 0.03,
                 hold: 0.04,
                 hold_offset: 0.01,
+                lead: 0.2,
+                lead_offset: 0.05,
                 burst: 20,
                 rest: 2.5,
                 rest_offset: 0.4,

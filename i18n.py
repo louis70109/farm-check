@@ -173,6 +173,8 @@ LANGUAGES = {
         'ctrl_click_interval_offset_prompt': 'Random offset of the time between clicks (±seconds) [Default: {}]',
         'ctrl_click_hold_prompt': 'Seconds to hold the left button down for each click [Default: {}]',
         'ctrl_click_hold_offset_prompt': 'Random offset of the hold time (±seconds) [Default: {}]',
+        'ctrl_click_lead_prompt': 'Seconds to wait after Ctrl goes down, before the first click (raise it if the computer is slow) [Default: {}]',
+        'ctrl_click_lead_offset_prompt': 'Random offset of that wait (±seconds) [Default: {}]',
         'ctrl_click_burst_prompt': 'Rest after this many clicks in a row (0 = never rest) [Default: {}]',
         'ctrl_click_rest_prompt': 'Seconds to rest after each group of clicks [Default: {}]',
         'ctrl_click_rest_offset_prompt': 'Random offset of the rest time (±seconds) [Default: {}]',
@@ -185,6 +187,7 @@ LANGUAGES = {
         'config_ctrl_click': '  Ctrl+Click after timer: {}',
         'ctrl_click_status': 'Ctrl+Click after timer: {}',
         'ctrl_click_summary': '  Time between clicks: {}s (±{}s) | Hold time: {}s (±{}s)',
+        'ctrl_click_lead_display': '  Wait after Ctrl goes down: {}s (±{}s)',
         'ctrl_click_rest_display': '  Rest {0}s (±{2}s) after every {1} clicks',
 
         # Mouse Speed
@@ -395,6 +398,8 @@ LANGUAGES = {
         'ctrl_click_interval_offset_prompt': '點擊間隔的隨機偏移（±秒）[預設: {}]',
         'ctrl_click_hold_prompt': '每次點擊時，左鍵按住的秒數 [預設: {}]',
         'ctrl_click_hold_offset_prompt': '左鍵按住時間的隨機偏移（±秒）[預設: {}]',
+        'ctrl_click_lead_prompt': '按下 Ctrl 後，等幾秒才開始第一次點擊（電腦反應慢可調大）[預設: {}]',
+        'ctrl_click_lead_offset_prompt': 'Ctrl 等待時間的隨機偏移（±秒）[預設: {}]',
         'ctrl_click_burst_prompt': '連續點擊幾次後休息（0 = 不休息）[預設: {}]',
         'ctrl_click_rest_prompt': '每連點一輪後，休息的秒數 [預設: {}]',
         'ctrl_click_rest_offset_prompt': '休息時間的隨機偏移（±秒）[預設: {}]',
@@ -407,6 +412,7 @@ LANGUAGES = {
         'config_ctrl_click': '  計時後 Ctrl+連點：{}',
         'ctrl_click_status': '計時後 Ctrl+連點：{}',
         'ctrl_click_summary': '  點擊間隔：{} 秒（±{}）| 左鍵按住：{} 秒（±{}）',
+        'ctrl_click_lead_display': '  Ctrl 按下後等待：{} 秒（±{}）',
         'ctrl_click_rest_display': '  每連點 {1} 次，休息 {0} 秒（±{2}）',
 
         # Mouse Speed

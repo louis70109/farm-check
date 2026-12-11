@@ -98,6 +98,8 @@ CTRL_CLICK_SETTINGS = (
     ('ctrl_click_interval_offset', 'ctrl_click_interval_offset_prompt', 0.0, 0.0, float),
     ('ctrl_click_hold', 'ctrl_click_hold_prompt', 0.03, MIN_CTRL_CLICK_HOLD, float),
     ('ctrl_click_hold_offset', 'ctrl_click_hold_offset_prompt', 0.0, 0.0, float),
+    ('ctrl_click_lead', 'ctrl_click_lead_prompt', 0.05, 0.0, float),
+    ('ctrl_click_lead_offset', 'ctrl_click_lead_offset_prompt', 0.0, 0.0, float),
     ('ctrl_click_burst', 'ctrl_click_burst_prompt', 0, 0, int),
     ('ctrl_click_rest', 'ctrl_click_rest_prompt', 1.0, 0.0, float),
     ('ctrl_click_rest_offset', 'ctrl_click_rest_offset_prompt', 0.0, 0.0, float),
@@ -656,6 +658,8 @@ def hold_ctrl_and_click():
 
     Ctrl stays down for the whole run. Each click is its own mouse event at
     the current cursor position. Ctrl is not pressed again for each click.
+    The first click waits `ctrl_click_lead` seconds (plus or minus a random offset)
+    after Ctrl goes down, so a slow computer has time to see Ctrl first.
     After every `ctrl_click_burst` clicks, the loop rests for `ctrl_click_rest` seconds,
     plus or minus a random `ctrl_click_rest_offset`.
     """
@@ -673,6 +677,7 @@ def hold_ctrl_and_click():
     keyboard.press('ctrl')
     clicks = 0
     try:
+        stop.wait(jitter(opts['ctrl_click_lead'], opts['ctrl_click_lead_offset'], 0.0))
         while not stop.is_set():
             pyautogui.mouseDown(button='left', _pause=False)
             try:
@@ -1069,6 +1074,7 @@ def main():
         opts = ctrl_click_options()
         print(t('ctrl_click_summary', opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'],
                 opts['ctrl_click_hold'], opts['ctrl_click_hold_offset']))
+        print(t('ctrl_click_lead_display', opts['ctrl_click_lead'], opts['ctrl_click_lead_offset']))
         if opts['ctrl_click_burst']:
             print(t('ctrl_click_rest_display', opts['ctrl_click_rest'], opts['ctrl_click_burst'], opts['ctrl_click_rest_offset']))
     else:
