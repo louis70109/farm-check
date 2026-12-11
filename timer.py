@@ -100,7 +100,9 @@ CTRL_CLICK_SETTINGS = (
     ('ctrl_click_hold_offset', 'ctrl_click_hold_offset_prompt', 0.0, 0.0, float),
     ('ctrl_click_burst', 'ctrl_click_burst_prompt', 0, 0, int),
     ('ctrl_click_rest', 'ctrl_click_rest_prompt', 1.0, 0.0, float),
+    ('ctrl_click_rest_offset', 'ctrl_click_rest_offset_prompt', 0.0, 0.0, float),
 )
+REST_SETTINGS = ('ctrl_click_rest', 'ctrl_click_rest_offset')
 CTRL_CLICK_DEFAULTS = {key: default for key, _, default, _, _ in CTRL_CLICK_SETTINGS}
 DEFAULT_MOUSE_SPEED_LEVEL = 2
 CONFIG_FILE = 'timer_config.json'
@@ -399,7 +401,7 @@ def setup_config():
         if WINDOW_AUTOMATION_AVAILABLE:
             ctrl_click = True
             for key, prompt_key, default, minimum, cast in CTRL_CLICK_SETTINGS:
-                if key == 'ctrl_click_rest' and ctrl_settings['ctrl_click_burst'] == 0:
+                if key in REST_SETTINGS and ctrl_settings['ctrl_click_burst'] == 0:
                     continue  # No rest time is needed when the program never rests
                 value = ask_number(t(prompt_key, default), default, minimum, cast)
                 if value is None:
@@ -654,7 +656,8 @@ def hold_ctrl_and_click():
 
     Ctrl stays down for the whole run. Each click is its own mouse event at
     the current cursor position. Ctrl is not pressed again for each click.
-    After every `ctrl_click_burst` clicks, the loop rests for `ctrl_click_rest` seconds.
+    After every `ctrl_click_burst` clicks, the loop rests for `ctrl_click_rest` seconds,
+    plus or minus a random `ctrl_click_rest_offset`.
     """
     global ctrl_click_stop, ctrl_click_done
     if not WINDOW_AUTOMATION_AVAILABLE:
@@ -678,7 +681,7 @@ def hold_ctrl_and_click():
                 release_left_button()
             clicks += 1
             if opts['ctrl_click_burst'] and clicks % opts['ctrl_click_burst'] == 0:
-                stop.wait(opts['ctrl_click_rest'])
+                stop.wait(jitter(opts['ctrl_click_rest'], opts['ctrl_click_rest_offset'], 0.0))
             else:
                 stop.wait(jitter(opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'], MIN_CTRL_CLICK_INTERVAL))
     except Exception as e:
@@ -1067,7 +1070,7 @@ def main():
         print(t('ctrl_click_summary', opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'],
                 opts['ctrl_click_hold'], opts['ctrl_click_hold_offset']))
         if opts['ctrl_click_burst']:
-            print(t('ctrl_click_rest_display', opts['ctrl_click_rest'], opts['ctrl_click_burst']))
+            print(t('ctrl_click_rest_display', opts['ctrl_click_rest'], opts['ctrl_click_burst'], opts['ctrl_click_rest_offset']))
     else:
         print(t('ctrl_click_status', t('disabled')))
 

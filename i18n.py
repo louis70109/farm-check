@@ -175,6 +175,7 @@ LANGUAGES = {
         'ctrl_click_hold_offset_prompt': 'Random offset of the hold time (±seconds) [Default: {}]',
         'ctrl_click_burst_prompt': 'Rest after this many clicks in a row (0 = never rest) [Default: {}]',
         'ctrl_click_rest_prompt': 'Seconds to rest after each group of clicks [Default: {}]',
+        'ctrl_click_rest_offset_prompt': 'Random offset of the rest time (±seconds) [Default: {}]',
         'number_min_error': 'Error: Enter a number that is {} or more.',
         'whole_number_min_error': 'Error: Enter a whole number that is {} or more.',
         'ctrl_click_unavailable': 'Ctrl+Click is not available because pyautogui or pygetwindow is not installed. Run: pip install -r requirements.txt',
@@ -184,7 +185,7 @@ LANGUAGES = {
         'config_ctrl_click': '  Ctrl+Click after timer: {}',
         'ctrl_click_status': 'Ctrl+Click after timer: {}',
         'ctrl_click_summary': '  Time between clicks: {}s (±{}s) | Hold time: {}s (±{}s)',
-        'ctrl_click_rest_display': '  Rest {}s after every {} clicks',
+        'ctrl_click_rest_display': '  Rest {0}s (±{2}s) after every {1} clicks',
 
         # Mouse Speed
         'mouse_speed_prompt': 'Mouse moving speed (1: Slow, 2: Normal, 3: Fast, 4: Instant) [Default: 2]',
@@ -396,6 +397,7 @@ LANGUAGES = {
         'ctrl_click_hold_offset_prompt': '左鍵按住時間的隨機偏移（±秒）[預設: {}]',
         'ctrl_click_burst_prompt': '連續點擊幾次後休息（0 = 不休息）[預設: {}]',
         'ctrl_click_rest_prompt': '每連點一輪後，休息的秒數 [預設: {}]',
+        'ctrl_click_rest_offset_prompt': '休息時間的隨機偏移（±秒）[預設: {}]',
         'number_min_error': '錯誤：請輸入 {} 以上的數字。',
         'whole_number_min_error': '錯誤：請輸入 {} 以上的整數。',
         'ctrl_click_unavailable': 'Ctrl+連點無法使用，因為未安裝 pyautogui 或 pygetwindow。請執行：pip install -r requirements.txt',
@@ -405,7 +407,7 @@ LANGUAGES = {
         'config_ctrl_click': '  計時後 Ctrl+連點：{}',
         'ctrl_click_status': '計時後 Ctrl+連點：{}',
         'ctrl_click_summary': '  點擊間隔：{} 秒（±{}）| 左鍵按住：{} 秒（±{}）',
-        'ctrl_click_rest_display': '  每連點 {1} 次，休息 {0} 秒',
+        'ctrl_click_rest_display': '  每連點 {1} 次，休息 {0} 秒（±{2}）',
 
         # Mouse Speed
         'mouse_speed_prompt': '滑鼠移動速度 (1: 慢, 2: 正常, 3: 快, 4: 極快) [預設: 2]',

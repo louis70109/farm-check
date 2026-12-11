@@ -167,6 +167,21 @@ def test_rest_after_each_group_of_clicks(log, monkeypatch):
     assert gaps[1] >= 0.3 and gaps[3] >= 0.3
 
 
+def test_rest_offset_stays_inside_its_range(log, monkeypatch):
+    # Every rest is 0.2 s plus or minus 0.1 s, so between 0.1 s and 0.3 s.
+    timer.config.update(ctrl_click_burst=1, ctrl_click_rest=0.2, ctrl_click_rest_offset=0.1,
+                        ctrl_click_hold=0.01)
+    use_mouse(monkeypatch, log, on_down=stop_after(log, 25))
+    timer.hold_ctrl_and_click()
+
+    ups = [e[2] for e in of_kind(log, 'up')]
+    downs = [e[2] for e in of_kind(log, 'down')]
+    gaps = [d - u for u, d in zip(ups, downs[1:])]
+    assert len(gaps) >= 20
+    assert all(0.1 <= g <= 0.3 + 0.05 for g in gaps), gaps  # 0.05 s of room for a slow machine
+    assert min(gaps) < 0.17 and max(gaps) > 0.23  # and it really varies
+
+
 def test_no_rest_when_burst_is_zero(log, monkeypatch):
     timer.config.update(ctrl_click_burst=0, ctrl_click_rest=5)
     use_mouse(monkeypatch, log, on_down=stop_after(log, 4))
@@ -254,7 +269,7 @@ def run_setup(monkeypatch, answers):
 
 # Typed answers: countdown, countdown offset, mode, then the Ctrl+Click questions.
 def test_setup_asks_every_ctrl_click_question(monkeypatch):
-    cfg = run_setup(monkeypatch, ['30', '', '2', '0.2', '0.05', '0.04', '0.01', '5', '2'])
+    cfg = run_setup(monkeypatch, ['30', '', '2', '0.2', '0.05', '0.04', '0.01', '5', '2', '0.5'])
 
     assert cfg['ctrl_click'] is True
     assert cfg['ctrl_click_interval'] == 0.2
@@ -263,6 +278,7 @@ def test_setup_asks_every_ctrl_click_question(monkeypatch):
     assert cfg['ctrl_click_hold_offset'] == 0.01
     assert cfg['ctrl_click_burst'] == 5
     assert cfg['ctrl_click_rest'] == 2.0
+    assert cfg['ctrl_click_rest_offset'] == 0.5
     assert cfg['wait_for_trigger'] is False  # not asked in this mode
 
 
@@ -272,6 +288,7 @@ def test_setup_skips_the_rest_question_when_burst_is_zero(monkeypatch):
 
     assert cfg['ctrl_click_burst'] == 0
     assert cfg['ctrl_click_rest'] == timer.CTRL_CLICK_DEFAULTS['ctrl_click_rest']
+    assert cfg['ctrl_click_rest_offset'] == timer.CTRL_CLICK_DEFAULTS['ctrl_click_rest_offset']
 
 
 @pytest.mark.parametrize('bad_answers', [
@@ -281,6 +298,7 @@ def test_setup_skips_the_rest_question_when_burst_is_zero(monkeypatch):
     ['', '', '0'],             # hold time below the minimum
     ['', '', '', '', '2.5'],   # burst is not a whole number
     ['', '', '', '', '-1'],    # burst below zero
+    ['', '', '', '', '3', '', '-1'],  # rest offset below zero
 ])
 def test_setup_rejects_a_bad_ctrl_click_answer(monkeypatch, bad_answers):
     assert run_setup(monkeypatch, ['30', '', '2'] + bad_answers) is None

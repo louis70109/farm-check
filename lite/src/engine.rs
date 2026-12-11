@@ -21,7 +21,9 @@ pub struct Timing {
     pub hold_offset: f64,
     /// Clicks in a row before a rest. 0 means never rest.
     pub burst: u64,
+    /// Seconds to rest after a group of clicks.
     pub rest: f64,
+    pub rest_offset: f64,
 }
 
 impl Default for Timing {
@@ -35,6 +37,7 @@ impl Default for Timing {
             hold_offset: 0.0,
             burst: 0,
             rest: 1.0,
+            rest_offset: 0.0,
         }
     }
 }
@@ -151,7 +154,7 @@ impl Engine {
                 io.left_up();
                 let clicks = clicks + 1;
                 let delay = if t.burst > 0 && clicks % t.burst == 0 {
-                    t.rest
+                    jitter(t.rest, t.rest_offset, 0.0, rng)
                 } else {
                     jitter(t.interval, t.interval_offset, MIN_INTERVAL, rng)
                 };
@@ -324,6 +327,46 @@ mod tests {
             } else {
                 assert!(*gap < 0.5, "gap {i} was {gap}");
             }
+        }
+    }
+
+    #[test]
+    fn the_rest_offset_stays_inside_its_range() {
+        let mut io = Fake::default();
+        let mut rng = XorShift::new(11);
+        let mut e = Engine::new(timing(|t| {
+            t.burst = 1; // a rest after every click
+            t.rest = 1.0;
+            t.rest_offset = 0.5;
+            t.hold = 0.01;
+        }));
+        e.start(0.0, &mut io, &mut rng);
+        run(&mut e, &mut io, &mut rng, 90.0);
+
+        let ups = io.times("left_up");
+        let downs = io.times("left_down");
+        let gaps: Vec<f64> = ups.iter().zip(downs.iter().skip(1)).map(|(u, d)| d - u).collect();
+        assert!(gaps.len() >= 40, "only {} gaps", gaps.len());
+        // The tick is 1 ms, so a gap can be a little longer than the random rest.
+        assert!(gaps.iter().all(|g| (0.5..=1.5 + 0.003).contains(g)), "gaps {gaps:?}");
+        assert!(gaps.iter().cloned().fold(f64::MAX, f64::min) < 0.8);
+        assert!(gaps.iter().cloned().fold(f64::MIN, f64::max) > 1.2);
+    }
+
+    #[test]
+    fn rest_without_an_offset_is_exact() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| {
+            t.burst = 1;
+            t.rest = 0.7;
+        }));
+        e.start(0.0, &mut io, &mut XorShift::new(5));
+        run(&mut e, &mut io, &mut XorShift::new(5), 10.0);
+
+        let ups = io.times("left_up");
+        let downs = io.times("left_down");
+        for (u, d) in ups.iter().zip(downs.iter().skip(1)) {
+            assert!((0.7..=0.703).contains(&(d - u)), "gap {}", d - u);
         }
     }
 

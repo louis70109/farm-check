@@ -89,10 +89,15 @@ fn setup(lang: Lang, lines: &Lines) -> Option<Config> {
         hold_offset: a(Field::HoldOffset, d.hold_offset, 0.0)?,
         burst: ask_count(lang, lines, Field::Burst, d.burst, 0)?,
         rest: d.rest,
+        rest_offset: d.rest_offset,
     };
     // The rest time only matters when it rests.
-    let rest = if timing.burst > 0 { ask_number(lang, lines, Field::Rest, d.rest, 0.0)? } else { d.rest };
-    Some(Config { lang, trigger_vk, stop_vk, timing: Timing { rest, ..timing } })
+    let (rest, rest_offset) = if timing.burst > 0 {
+        (ask_number(lang, lines, Field::Rest, d.rest, 0.0)?, ask_number(lang, lines, Field::RestOffset, d.rest_offset, 0.0)?)
+    } else {
+        (d.rest, d.rest_offset)
+    };
+    Some(Config { lang, trigger_vk, stop_vk, timing: Timing { rest, rest_offset, ..timing } })
 }
 
 fn save(cfg: &Config, path: &PathBuf) {
@@ -108,8 +113,8 @@ fn print_summary(cfg: &Config) {
     let rest = match (cfg.lang, t.burst) {
         (Lang::ZhTw, 0) => "不休息".to_string(),
         (Lang::En, 0) => "never".to_string(),
-        (Lang::ZhTw, n) => format!("每 {n} 次休息 {}s", t.rest),
-        (Lang::En, n) => format!("{}s after every {n} clicks", t.rest),
+        (Lang::ZhTw, n) => format!("每 {n} 次休息 {}", secs(t.rest, t.rest_offset)),
+        (Lang::En, n) => format!("{} after every {n} clicks", secs(t.rest, t.rest_offset)),
     };
     show(
         cfg.lang,

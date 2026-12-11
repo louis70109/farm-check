@@ -35,6 +35,7 @@ pub enum Field {
     HoldOffset,
     Burst,
     Rest,
+    RestOffset,
 }
 
 pub enum Msg<'a> {
@@ -102,6 +103,8 @@ pub fn text(lang: Lang, msg: Msg) -> String {
                 (Field::Burst, false) => "Rest after this many clicks in a row (0 = never rest)",
                 (Field::Rest, true) => "每連點一輪後，休息的秒數",
                 (Field::Rest, false) => "Seconds to rest after each group of clicks",
+                (Field::RestOffset, true) => "休息時間的隨機偏移（±秒）",
+                (Field::RestOffset, false) => "Random offset of the rest time (±seconds)",
             };
             if zh { format!("{name} [預設: {default}]") } else { format!("{name} [Default: {default}]") }
         }
