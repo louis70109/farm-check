@@ -55,8 +55,11 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         TAG: ${{ github.ref_name }}
       run: |
+        sum=$(sha256sum target/release/ringer-lite.exe | cut -d' ' -f1)
+        notes=$(printf 'Small version of the timer. See lite/README.md.\n\nSHA-256 of ringer-lite.exe:\n%s\n' "$sum")
         if gh release view "$TAG" > /dev/null 2>&1; then
           gh release upload "$TAG" target/release/ringer-lite.exe --clobber
         else
-          gh release create "$TAG" target/release/ringer-lite.exe --title "$TAG" --notes "Small version. See lite/README.md."
+          # --latest=false: a lite release must not take the "latest" place of the main app.
+          gh release create "$TAG" target/release/ringer-lite.exe --title "$TAG" --latest=false --notes "$notes"
         fi
