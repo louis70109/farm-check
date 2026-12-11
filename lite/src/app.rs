@@ -89,6 +89,7 @@ fn setup(lang: Lang, lines: &Lines) -> Option<Config> {
         hold_offset: a(Field::HoldOffset, d.hold_offset, 0.0)?,
         lead: a(Field::Lead, d.lead, 0.0)?,
         lead_offset: a(Field::LeadOffset, d.lead_offset, 0.0)?,
+        repeat: a(Field::Repeat, d.repeat, 0.0)?,
         burst: ask_count(lang, lines, Field::Burst, d.burst, 0)?,
         rest: d.rest,
         rest_offset: d.rest_offset,
@@ -112,6 +113,12 @@ fn save(cfg: &Config, path: &PathBuf) {
 fn print_summary(cfg: &Config) {
     let t = &cfg.timing;
     let secs = |s: f64, offset: f64| if offset > 0.0 { format!("{s}s (±{offset}s)") } else { format!("{s}s") };
+    let repeat = match (cfg.lang, t.repeat > 0.0) {
+        (Lang::ZhTw, true) => format!("每 {}s", t.repeat),
+        (Lang::En, true) => format!("every {}s", t.repeat),
+        (Lang::ZhTw, false) => "關閉".to_string(),
+        (Lang::En, false) => "off".to_string(),
+    };
     let rest = match (cfg.lang, t.burst) {
         (Lang::ZhTw, 0) => "不休息".to_string(),
         (Lang::En, 0) => "never".to_string(),
@@ -127,6 +134,7 @@ fn print_summary(cfg: &Config) {
             interval: &secs(t.interval, t.interval_offset),
             hold: &secs(t.hold, t.hold_offset),
             lead: &secs(t.lead, t.lead_offset),
+            repeat: &repeat,
             rest: &rest,
         },
     );

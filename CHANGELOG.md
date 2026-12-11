@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Ctrl key-down repeat** in Ctrl+Click mode and in ringer-lite: while `Ctrl` is held, the program sends the `Ctrl` key-down again every 0.03 s (a setting; 0 sends only one, the smallest value is 0.01 s)
+  - Before, the program sent one key-down only. A real keyboard repeats it while a key is held, so a game window that got focus later (for example when you switch windows on the taskbar) saw no `Ctrl`. This is a likely cause, not a proven one. It is not tested on Windows yet
+  - `Ctrl` is still never released until you stop. The repeat stops at once with the stop key
+  - An old settings file without this setting uses 0.03 s
 - **ringer-lite** in `lite/`: a small Rust version of the countdown and Ctrl+Click mode
   - One static exe. It needs no Python and no VC++ runtime
   - Same settings as Ctrl+Click mode: countdown, time between clicks, hold time, wait before the first click, each with a random ± offset, and a rest after every N clicks (the rest time also has a random ± offset)

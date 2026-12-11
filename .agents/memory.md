@@ -17,6 +17,7 @@
 - Lite reads keys with `GetAsyncKeyState`, with no hook. Why: a held Ctrl does not block the stop key. Evidence: lite/src/win.rs.
 - Lite release uses `--latest=false`. Why: the Latest release of the repo is the Python `timer.exe`. Evidence: 56dbb81.
 - Wait between Ctrl down and the first click is a setting (default 0.05 s). Why: a slow computer can see the click before Ctrl. Evidence: 0680ff5.
+- Ctrl key-down is sent again every 0.03 s while Ctrl is held (`ctrl_click_repeat`, 0 = off). Why: v3.0.0 sent one key-down; switching taskbar windows then fired no skill. A real keyboard repeats the key-down. Evidence: timer.py (`ctrl_wait`), lite/src/engine.rs.
 
 ## Pitfalls
 - An agent released Ctrl before the left button on stop. A test found it. Evidence: tests/test_ctrl_click.py.
@@ -24,6 +25,7 @@
 - A cloud session cannot push a tag: git gets HTTP 403, and creating a tag with the REST API is denied. A person must create release tags. Evidence: https://github.com/louis70109/farm-check/pull/9.
 
 ## Gaps
+- Not known if the Ctrl key-down repeat fixes the skill problem in the game. Admin rights are the other likely cause. Evidence: timer.py (`ctrl_wait`).
 - Nobody has run the lite exe, or the Python exe without tkinter, on a real Windows PC or in the game. Evidence: https://github.com/louis70109/farm-check/pull/9.
 - An admin game blocks input from a normal program, with no error. Not tested. Evidence: lite/README.md.
 - `requirements.txt` has no pins and no lockfile, so `cve-check` cannot scan it. Evidence: requirements.txt.
