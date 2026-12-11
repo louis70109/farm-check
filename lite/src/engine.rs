@@ -6,6 +6,8 @@
 pub const MIN_COUNTDOWN: f64 = 0.1;
 pub const MIN_INTERVAL: f64 = 0.01;
 pub const MIN_HOLD: f64 = 0.01;
+/// The shortest time between two repeated Ctrl key-downs.
+pub const MIN_REPEAT: f64 = 0.01;
 /// The default wait between pressing Ctrl and the first click. The game then sees Ctrl first.
 pub const CTRL_LEAD: f64 = 0.05;
 
@@ -22,6 +24,10 @@ pub struct Timing {
     /// Seconds to wait after Ctrl goes down, before the first click. A slow computer needs more.
     pub lead: f64,
     pub lead_offset: f64,
+    /// Seconds between repeated Ctrl key-downs while Ctrl is held. A held key on a real keyboard
+    /// repeats its key-down. One key-down alone does not, and a game window that gets focus later
+    /// then never sees Ctrl. 0 sends only one.
+    pub repeat: f64,
     /// Clicks in a row before a rest. 0 means never rest.
     pub burst: u64,
     /// Seconds to rest after a group of clicks.
@@ -40,6 +46,7 @@ impl Default for Timing {
             hold_offset: 0.0,
             lead: CTRL_LEAD,
             lead_offset: 0.0,
+            repeat: 0.03,
             burst: 0,
             rest: 1.0,
             rest_offset: 0.0,
@@ -105,11 +112,13 @@ pub enum Event {
 pub struct Engine {
     timing: Timing,
     phase: Phase,
+    /// When to send the next repeated Ctrl key-down.
+    next_repeat: f64,
 }
 
 impl Engine {
     pub fn new(timing: Timing) -> Self {
-        Engine { timing, phase: Phase::Idle }
+        Engine { timing, phase: Phase::Idle, next_repeat: 0.0 }
     }
 
     #[cfg(test)]
@@ -141,11 +150,19 @@ impl Engine {
 
     /// Run the next step if its time has come. Call this often.
     pub fn tick(&mut self, now: f64, io: &mut impl Input, rng: &mut impl Rng) -> Option<Event> {
+        // Ctrl is down in Wait and in Held. Send its key-down again, as a held key does.
+        if let Phase::Wait { .. } | Phase::Held { .. } = self.phase {
+            if self.timing.repeat > 0.0 && now >= self.next_repeat {
+                io.ctrl_down();
+                self.next_repeat = now + self.timing.repeat.max(MIN_REPEAT);
+            }
+        }
         let t = &self.timing;
         match self.phase {
             Phase::Countdown { end, .. } if now >= end => {
                 io.beep();
                 io.ctrl_down();
+                self.next_repeat = now + t.repeat.max(MIN_REPEAT);
                 let lead = jitter(t.lead, t.lead_offset, 0.0, rng);
                 self.phase = Phase::Wait { next_at: now + lead, clicks: 0 };
                 Some(Event::TimeUp)
@@ -243,7 +260,7 @@ mod tests {
     }
 
     fn timing(f: impl FnOnce(&mut Timing)) -> Timing {
-        let mut t = Timing { countdown: 1.0, interval: 0.1, hold: 0.05, ..Timing::default() };
+        let mut t = Timing { countdown: 1.0, interval: 0.1, hold: 0.05, repeat: 0.0, ..Timing::default() };
         f(&mut t);
         t
     }
@@ -285,6 +302,64 @@ mod tests {
         // The first click comes after the Ctrl lead.
         let ctrl_at = io.times("ctrl_down")[0];
         assert!(io.times("left_down")[0] >= ctrl_at + CTRL_LEAD);
+    }
+
+    /// The times of the repeated Ctrl key-downs after the first one.
+    fn ctrl_repeats(io: &Fake) -> Vec<f64> {
+        io.times("ctrl_down").into_iter().skip(1).collect()
+    }
+
+    #[test]
+    fn ctrl_down_repeats_while_clicking_and_waiting() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| {
+            t.repeat = 0.1;
+            t.interval = 0.5; // long waits, so the repeats are the only Ctrl signals in them
+        }));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 3.0); // Ctrl is down from 1.0 s on
+
+        let times = io.times("ctrl_down");
+        assert!(times.len() >= 18, "only {} Ctrl downs", times.len());
+        let gaps: Vec<f64> = times.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(gaps.iter().all(|g| *g <= 0.1 + 0.003), "gaps {gaps:?}");
+        assert_eq!(io.times("ctrl_up").len(), 0); // repeating never releases Ctrl
+    }
+
+    #[test]
+    fn no_repeat_means_one_ctrl_down() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.repeat = 0.0));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 3.0);
+        assert_eq!(io.times("ctrl_down").len(), 1);
+    }
+
+    #[test]
+    fn nothing_repeats_before_the_countdown_ends_or_after_stop() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.repeat = 0.05));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 0.99);
+        assert!(io.log.is_empty()); // still counting down
+
+        run(&mut e, &mut io, &mut Mid, 1.5);
+        assert!(!ctrl_repeats(&io).is_empty());
+        e.stop(&mut io);
+        let before = io.log.len();
+        run(&mut e, &mut io, &mut Mid, 2.5);
+        assert_eq!(io.log.len(), before); // idle: no key-down after the stop
+        assert_eq!(io.names().last(), Some(&"ctrl_up"));
+    }
+
+    #[test]
+    fn a_tiny_repeat_is_raised_to_the_minimum() {
+        let mut io = Fake::default();
+        let mut e = Engine::new(timing(|t| t.repeat = 0.001));
+        e.start(0.0, &mut io, &mut Mid);
+        run(&mut e, &mut io, &mut Mid, 2.0); // one second with Ctrl down
+        // At most one key-down every 10 ms: about 100. Without the minimum, about 1000.
+        assert!(io.times("ctrl_down").len() <= 110, "{} key-downs", io.times("ctrl_down").len());
     }
 
     #[test]

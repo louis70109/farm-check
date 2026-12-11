@@ -91,6 +91,7 @@ DEFAULT_AUTO_CLICK_WINDOWS = False
 DEFAULT_WAIT_FOR_TRIGGER = False
 MIN_CTRL_CLICK_INTERVAL = 0.01
 MIN_CTRL_CLICK_HOLD = 0.01
+MIN_CTRL_REPEAT = 0.01
 # Ctrl+Click settings, asked in this order:
 # (config key, prompt key, default, minimum, type)
 CTRL_CLICK_SETTINGS = (
@@ -100,6 +101,7 @@ CTRL_CLICK_SETTINGS = (
     ('ctrl_click_hold_offset', 'ctrl_click_hold_offset_prompt', 0.0, 0.0, float),
     ('ctrl_click_lead', 'ctrl_click_lead_prompt', 0.05, 0.0, float),
     ('ctrl_click_lead_offset', 'ctrl_click_lead_offset_prompt', 0.0, 0.0, float),
+    ('ctrl_click_repeat', 'ctrl_click_repeat_prompt', 0.03, 0.0, float),
     ('ctrl_click_burst', 'ctrl_click_burst_prompt', 0, 0, int),
     ('ctrl_click_rest', 'ctrl_click_rest_prompt', 1.0, 0.0, float),
     ('ctrl_click_rest_offset', 'ctrl_click_rest_offset_prompt', 0.0, 0.0, float),
@@ -652,6 +654,27 @@ def release_left_button():
     finally:
         pyautogui.FAILSAFE = failsafe
 
+def ctrl_wait(stop, seconds, repeat):
+    """
+    Wait `seconds`, or until `stop` is set.
+
+    A held key on a real keyboard sends its key-down again and again. A single
+    key-down does not do that, and a game window that gets focus later then
+    never sees Ctrl. So send Ctrl-down again every `repeat` seconds. Ctrl is never
+    released here. `repeat` of 0 sends nothing; a small value is raised to MIN_CTRL_REPEAT.
+    """
+    if repeat <= 0:
+        stop.wait(seconds)
+        return
+    repeat = max(repeat, MIN_CTRL_REPEAT)
+    end = time.monotonic() + seconds
+    while True:
+        left = end - time.monotonic()
+        if left <= 0 or stop.wait(min(left, repeat)):
+            return
+        if left > repeat:  # a full period passed and time is left
+            keyboard.press('ctrl')
+
 def hold_ctrl_and_click():
     """
     Hold Ctrl and click the left mouse button until stop_ctrl_click() runs.
@@ -662,6 +685,7 @@ def hold_ctrl_and_click():
     after Ctrl goes down, so a slow computer has time to see Ctrl first.
     After every `ctrl_click_burst` clicks, the loop rests for `ctrl_click_rest` seconds,
     plus or minus a random `ctrl_click_rest_offset`.
+    Every wait sends Ctrl-down again each `ctrl_click_repeat` seconds, like a held key (see ctrl_wait).
     """
     global ctrl_click_stop, ctrl_click_done
     if not WINDOW_AUTOMATION_AVAILABLE:
@@ -676,19 +700,20 @@ def hold_ctrl_and_click():
     print(f"\n{t('ctrl_click_started', config['stop_key'])}")
     keyboard.press('ctrl')
     clicks = 0
+    repeat = opts['ctrl_click_repeat']
     try:
-        stop.wait(jitter(opts['ctrl_click_lead'], opts['ctrl_click_lead_offset'], 0.0))
+        ctrl_wait(stop, jitter(opts['ctrl_click_lead'], opts['ctrl_click_lead_offset'], 0.0), repeat)
         while not stop.is_set():
             pyautogui.mouseDown(button='left', _pause=False)
             try:
-                stop.wait(jitter(opts['ctrl_click_hold'], opts['ctrl_click_hold_offset'], MIN_CTRL_CLICK_HOLD))
+                ctrl_wait(stop, jitter(opts['ctrl_click_hold'], opts['ctrl_click_hold_offset'], MIN_CTRL_CLICK_HOLD), repeat)
             finally:
                 release_left_button()
             clicks += 1
             if opts['ctrl_click_burst'] and clicks % opts['ctrl_click_burst'] == 0:
-                stop.wait(jitter(opts['ctrl_click_rest'], opts['ctrl_click_rest_offset'], 0.0))
+                ctrl_wait(stop, jitter(opts['ctrl_click_rest'], opts['ctrl_click_rest_offset'], 0.0), repeat)
             else:
-                stop.wait(jitter(opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'], MIN_CTRL_CLICK_INTERVAL))
+                ctrl_wait(stop, jitter(opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'], MIN_CTRL_CLICK_INTERVAL), repeat)
     except Exception as e:
         print(f"\n{t('ctrl_click_error', e)}")
     finally:
@@ -1075,6 +1100,7 @@ def main():
         print(t('ctrl_click_summary', opts['ctrl_click_interval'], opts['ctrl_click_interval_offset'],
                 opts['ctrl_click_hold'], opts['ctrl_click_hold_offset']))
         print(t('ctrl_click_lead_display', opts['ctrl_click_lead'], opts['ctrl_click_lead_offset']))
+        print(t('ctrl_click_repeat_display', opts['ctrl_click_repeat']))
         if opts['ctrl_click_burst']:
             print(t('ctrl_click_rest_display', opts['ctrl_click_rest'], opts['ctrl_click_burst'], opts['ctrl_click_rest_offset']))
     else:

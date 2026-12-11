@@ -55,7 +55,8 @@ class FakeMouse:
         self.log.append(('up', button, time.monotonic()))
 
 
-FAST = {'ctrl_click_interval': 0.01, 'ctrl_click_hold': 0.01}
+# The Ctrl key-down repeat is off here, so a test can count the Ctrl presses.
+FAST = {'ctrl_click_interval': 0.01, 'ctrl_click_hold': 0.01, 'ctrl_click_repeat': 0.0}
 
 
 @pytest.fixture
@@ -235,6 +236,43 @@ def test_stop_during_the_ctrl_lead_clicks_nothing_and_releases_ctrl(log, monkeyp
     assert log[-1] == ('release', 'ctrl')
 
 
+def test_ctrl_down_is_sent_again_while_waiting(log, monkeypatch):
+    # A held key repeats its key-down. Here: every 0.05 s, in a wait of 0.3 s.
+    timer.config.update(ctrl_click_repeat=0.05, ctrl_click_interval=0.3, ctrl_click_hold=0.01)
+    pressed = press_times(monkeypatch)
+    use_mouse(monkeypatch, log, on_down=stop_after(log, 3))
+    timer.hold_ctrl_and_click()
+
+    assert len(pressed) >= 7  # the first press and then the repeats
+    gaps = [b - a for a, b in zip(pressed, pressed[1:])]
+    assert max(gaps) < 0.2, gaps  # no long silence: without repeat, a wait is 0.3 s
+    assert log[0] == ('press', 'ctrl')
+    assert log.count(('release', 'ctrl')) == 1  # repeating never releases Ctrl
+    assert log[-1] == ('release', 'ctrl')
+
+
+def test_ctrl_repeat_stops_at_once_with_the_stop_key(log, monkeypatch):
+    timer.config.update(ctrl_click_repeat=0.02, ctrl_click_interval=2.0, ctrl_click_lead=0.0)
+    use_mouse(monkeypatch, log)
+    threading.Timer(0.2, timer.stop_ctrl_click).start()
+    start = time.monotonic()
+    timer.hold_ctrl_and_click()
+
+    assert time.monotonic() - start < 1.5  # it did not wait for the 2 s interval
+    release_at = log.index(('release', 'ctrl'))
+    assert ('press', 'ctrl') not in log[release_at:]  # nothing is pressed after the release
+    assert release_at == len(log) - 1
+
+
+def test_a_tiny_repeat_is_raised_to_the_minimum(log, monkeypatch):
+    # 0.001 s would send 1000 key-downs a second. The minimum is 0.01 s.
+    timer.config.update(ctrl_click_repeat=0.001, ctrl_click_interval=0.2, ctrl_click_hold=0.01)
+    use_mouse(monkeypatch, log, on_down=stop_after(log, 2))
+    timer.hold_ctrl_and_click()
+
+    assert log.count(('press', 'ctrl')) < 60
+
+
 def test_no_rest_when_burst_is_zero(log, monkeypatch):
     timer.config.update(ctrl_click_burst=0, ctrl_click_rest=5)
     use_mouse(monkeypatch, log, on_down=stop_after(log, 4))
@@ -322,7 +360,7 @@ def run_setup(monkeypatch, answers):
 
 # Typed answers: countdown, countdown offset, mode, then the Ctrl+Click questions.
 def test_setup_asks_every_ctrl_click_question(monkeypatch):
-    cfg = run_setup(monkeypatch, ['30', '', '2', '0.2', '0.05', '0.04', '0.01', '0.1', '0.02', '5', '2', '0.5'])
+    cfg = run_setup(monkeypatch, ['30', '', '2', '0.2', '0.05', '0.04', '0.01', '0.1', '0.02', '0.05', '5', '2', '0.5'])
 
     assert cfg['ctrl_click'] is True
     assert cfg['ctrl_click_interval'] == 0.2
@@ -331,6 +369,7 @@ def test_setup_asks_every_ctrl_click_question(monkeypatch):
     assert cfg['ctrl_click_hold_offset'] == 0.01
     assert cfg['ctrl_click_lead'] == 0.1
     assert cfg['ctrl_click_lead_offset'] == 0.02
+    assert cfg['ctrl_click_repeat'] == 0.05
     assert cfg['ctrl_click_burst'] == 5
     assert cfg['ctrl_click_rest'] == 2.0
     assert cfg['ctrl_click_rest_offset'] == 0.5
@@ -339,7 +378,7 @@ def test_setup_asks_every_ctrl_click_question(monkeypatch):
 
 def test_setup_skips_the_rest_question_when_burst_is_zero(monkeypatch):
     # One answer fewer: a question for the rest time would run out of answers.
-    cfg = run_setup(monkeypatch, ['30', '', '2', '', '', '', '', '', '', '0'])
+    cfg = run_setup(monkeypatch, ['30', '', '2', '', '', '', '', '', '', '', '0'])
 
     assert cfg['ctrl_click_burst'] == 0
     assert cfg['ctrl_click_rest'] == timer.CTRL_CLICK_DEFAULTS['ctrl_click_rest']
@@ -353,9 +392,10 @@ def test_setup_skips_the_rest_question_when_burst_is_zero(monkeypatch):
     ['', '', '0'],             # hold time below the minimum
     ['', '', '', '', '-1'],    # Ctrl wait below zero
     ['', '', '', '', '', '-1'],  # Ctrl wait offset below zero
-    ['', '', '', '', '', '', '2.5'],   # burst is not a whole number
-    ['', '', '', '', '', '', '-1'],    # burst below zero
-    ['', '', '', '', '', '', '3', '', '-1'],  # rest offset below zero
+    ['', '', '', '', '', '', '-1'],  # Ctrl repeat below zero
+    ['', '', '', '', '', '', '', '2.5'],   # burst is not a whole number
+    ['', '', '', '', '', '', '', '-1'],    # burst below zero
+    ['', '', '', '', '', '', '', '3', '', '-1'],  # rest offset below zero
 ])
 def test_setup_rejects_a_bad_ctrl_click_answer(monkeypatch, bad_answers):
     assert run_setup(monkeypatch, ['30', '', '2'] + bad_answers) is None
