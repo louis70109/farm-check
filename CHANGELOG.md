@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **ringer-lite** in `lite/`: a small Rust version of the countdown and Ctrl+Click mode
+  - One static exe. It needs no Python and no VC++ runtime
+  - Same settings as Ctrl+Click mode: countdown, time between clicks, hold time, each with a random ± offset, and a rest after every N clicks
+  - Hotkeys use key polling, not a hook, so the stop key works while `Ctrl` is held
+  - Left button is released before `Ctrl` on stop, on `Ctrl+C`, on closing the window and on a crash
+  - English and Traditional Chinese text; settings in `ringer-lite.cfg` next to the exe
+  - Not included: timer-only mode, auto-click windows, tray icon, auto-update
+  - Workflow `build-lite.yml` tests it, starts the exe once, and builds it on Windows. A tag like `lite-v0.1.0` publishes it as a release
 - **Ctrl+Click mode** (setup mode 2): after the countdown ends, hold `Ctrl` and left-click at the cursor position until the stop key is pressed
   - `Ctrl` is pressed once and held. Each click is a separate mouse event (not a per-click macro)
   - Configurable time between clicks and left-button hold time, each with a random ± offset
