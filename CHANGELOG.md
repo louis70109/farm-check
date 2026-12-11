@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **ringer-lite** in `lite/`: a small Rust version of the countdown and Ctrl+Click mode
+  - One static exe. It needs no Python and no VC++ runtime
+  - Same settings as Ctrl+Click mode: countdown, time between clicks, hold time, wait before the first click, each with a random ± offset, and a rest after every N clicks (the rest time also has a random ± offset)
+  - Hotkeys use key polling, not a hook, so the stop key works while `Ctrl` is held
+  - Left button is released before `Ctrl` on stop, on `Ctrl+C`, on closing the window and on a crash
+  - English and Traditional Chinese text; settings in `ringer-lite.cfg` next to the exe
+  - Not included: timer-only mode, auto-click windows, tray icon, auto-update
+  - Workflow `build-lite.yml` tests it, starts the exe once, and builds it on Windows. A tag like `lite-v0.1.0` publishes it as a release
+- **Ctrl+Click mode** (setup mode 2): after the countdown ends, hold `Ctrl` and left-click at the cursor position until the stop key is pressed
+  - `Ctrl` is pressed once and held. Each click is a separate mouse event (not a per-click macro)
+  - Configurable time between clicks and left-button hold time, each with a random ± offset
+  - Configurable wait between `Ctrl` going down and the first click (default 0.05 s), with a random ± offset. A slow computer needs more time to see `Ctrl` first
+  - Optional rest after every N clicks in a row (N = 0 means never rest). The rest time has a random ± offset too
+  - On stop, the left button is released first and `Ctrl` second, so the last click is still a Ctrl+click
+  - `Ctrl` is released on stop, on restart, on error, on Ctrl+C and on tray exit
+  - Start and stop keys also work as `Ctrl`+key, because the `keyboard` package ignores a plain hotkey while `Ctrl` is held
+  - Tests in `tests/test_ctrl_click.py`
 - **Desktop app (GPUI)** in `desktop/`: a native Rust GUI port of the countdown timer
   - Countdown, random ±offset, dynamic base shift, progress bar and time-up beep
   - Adjustable countdown and offset, in-window START/RESET and STOP hotkeys
@@ -21,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI/CD Pipeline**
   - GitHub Actions workflow for automated building on tag push
   - Automatic GitHub Release creation with executable
+
+### Removed
+- **Auto Switch (Alt+Esc) mode**, with its attack key, extra scheduled keys and switch interval settings. Old `auto_switch_windows`, `attack_key`, `extra_keys` and `switch_interval_base` values in `timer_config.json` are now ignored
 
 ### Changed
 - Updated auto-click sequence to use `pyautogui.moveTo()` with duration parameter
